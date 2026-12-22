@@ -1,0 +1,22 @@
+# Virtual environments
+.venv/
+venv/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# PyInstaller build artifacts
+build/
+dist/
+*.exe
+
+# Local app cache, generated WAVs, and logs
+cache/
+*.wav
+*.log
+
+# Local secrets / config
+.env
+config.json

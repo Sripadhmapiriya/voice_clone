@@ -1,0 +1,19 @@
+# Virtual environments & build outputs
+.venv/
+venv/
+build/
+dist/
+*.exe
+*.zip
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Secrets, local configs, audio caches
+.env
+config.json
+cache/
+*.wav
+*.log
