@@ -34,6 +34,7 @@ jobs:
       - name: Generate Android project wrapper
         run: |
           flutter create --platforms=android --org com.freelancefactory --project-name tamil_voice_studio .
+          rm -f test/widget_test.dart
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           txt = open(p).read()
