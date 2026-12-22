@@ -42,6 +42,17 @@ jobs:
           if perm not in txt:
               txt = txt.replace("<application", perm + "\n    <application", 1)
               open(p, "w").write(txt)
+          import os
+          if os.path.exists("android/build.gradle.kts"):
+              g = open("android/build.gradle.kts").read()
+              hook = "\nsubprojects {\n    afterEvaluate {\n        extensions.findByName(\"android\")?.let {\n            (it as com.android.build.gradle.BaseExtension).compileSdkVersion(36)\n        }\n    }\n}\n"
+              if "compileSdkVersion(36)" not in g:
+                  open("android/build.gradle.kts", "w").write(g + hook)
+          elif os.path.exists("android/build.gradle"):
+              g = open("android/build.gradle").read()
+              hook = "\nsubprojects {\n    afterEvaluate { project ->\n        if (project.hasProperty(\"android\")) {\n            project.android { compileSdkVersion 36 }\n        }\n    }\n}\n"
+              if "compileSdkVersion 36" not in g:
+                  open("android/build.gradle", "w").write(g + hook)
           '
 
       - name: Install dependencies & analyze
