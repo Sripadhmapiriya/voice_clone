@@ -11,6 +11,7 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: mobile_app
@@ -25,24 +26,91 @@ jobs:
           distribution: "temurin"
           java-version: "17"
 
+      # Pinned: Flutter 3.50+ requires Android Gradle Plugin 9, which the
+      # audioplayers / file_picker 10 plugins do not fully support yet.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          flutter-version: "3.38.x"
           cache: true
+
+      - name: Cache Gradle downloads
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-flutter-3.38-${{ hashFiles('mobile_app/pubspec.yaml') }}
+          restore-keys: gradle-flutter-3.38-
+
+      - name: Use Maven Central mirror (avoids HTTP 429)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/maven-mirror.gradle <<'GRADLE'
+          // CI only. GitHub's shared runner IPs get "429 Too Many Requests" from Maven Central.
+          // Every Maven Central lookup goes to Google's mirror first; Maven Central stays as fallback.
+          def MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def CENTRAL = 'https://repo.maven.apache.org/maven2/'
+          def FALLBACK = 'mavenCentralFallback'
+
+          def useMirror = { repos ->
+              repos.all { repo ->
+                  if (repo instanceof MavenArtifactRepository && repo.name != FALLBACK &&
+                          repo.url.toString() ==~ $/https://repo1?\.maven\.(apache\.)?org/maven2/?/$) {
+                      repo.url = MIRROR
+                      if (repos.findByName(FALLBACK) == null) {
+                          repos.maven { name = FALLBACK; url = CENTRAL }
+                      }
+                  }
+              }
+          }
+
+          beforeSettings { settings ->
+              useMirror(settings.buildscript.repositories)
+              useMirror(settings.pluginManagement.repositories)
+              useMirror(settings.dependencyResolutionManagement.repositories)
+          }
+
+          settingsEvaluated { settings ->
+              // Flutter's own included build declares no plugin repositories, so Gradle would use
+              // only the Plugin Portal, which redirects to Maven Central (the failure we hit).
+              def repos = settings.pluginManagement.repositories
+              if (repos.isEmpty()) {
+                  repos.maven { name = 'mavenCentralMirror'; url = MIRROR }
+                  repos.gradlePluginPortal()
+              }
+          }
+
+          allprojects { project ->
+              useMirror(project.buildscript.repositories)
+              useMirror(project.repositories)
+          }
+          GRADLE
 
       - name: Generate Android project wrapper
         run: |
           flutter create --platforms=android --org com.freelancefactory --project-name tamil_voice_studio .
           rm -f test/widget_test.dart
-          python3 -c '
+          python3 - <<'PY'
+          import re
           p = "android/app/src/main/AndroidManifest.xml"
-          txt = open(p).read()
-          perm = "<uses-permission android:name=\"android.permission.INTERNET\"/>"
+          txt = open(p, encoding="utf-8").read()
+          perm = '<uses-permission android:name="android.permission.INTERNET"/>'
           if perm not in txt:
               txt = txt.replace("<application", perm + "\n    <application", 1)
-              open(p, "w").write(txt)
-          '
+          txt = re.sub(r'android:label="[^"]*"', 'android:label="Tamil Voice Studio"', txt, count=1)
+          # A restored backup cannot decrypt the saved API key, so keep it out of backups.
+          if "android:allowBackup" not in txt:
+              txt = txt.replace("<application", '<application\n        android:allowBackup="false"', 1)
+          open(p, "w", encoding="utf-8").write(txt)
+          PY
+          cat > android/app/proguard-rules.pro <<'PRO'
+          # Optional desktop-only classes referenced by Apache Tika (file_picker).
+          -dontwarn javax.xml.stream.**
+          -dontwarn org.osgi.**
+          -dontwarn aQute.bnd.annotation.**
+          PRO
 
       - name: Install dependencies & analyze
         run: |
@@ -57,3 +125,4 @@ jobs:
         with:
           name: TamilVoiceStudio-Android-APK
           path: mobile_app/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
