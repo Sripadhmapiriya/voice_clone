@@ -76,7 +76,7 @@ class DashboardScreen extends StatelessWidget {
             physics: const NeverScrollableScrollPhysics(),
             crossAxisSpacing: 10,
             mainAxisSpacing: 10,
-            childAspectRatio: 1.75,
+            childAspectRatio: 1.45,
             children: [
               _metricCard('CONNECTION', connected ? 'Connected' : 'Offline'),
               _metricCard('MAYA 2 MODEL', connected ? (modelReady ? 'Ready' : 'Not Ready') : 'Unavailable'),

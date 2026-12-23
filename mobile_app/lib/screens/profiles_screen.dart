@@ -7,7 +7,7 @@ class ProfilesScreen extends StatefulWidget {
   final String? statusMessage;
   final bool isError;
   final VoidCallback onRefresh;
-  final Future<void> Function(String name, String audioPath, String refText, bool consent) onCreate;
+  final Future<bool> Function(String name, String audioPath, String refText, bool consent) onCreate;
   final Future<void> Function(String oldName, String newName) onRename;
   final Future<void> Function(String name) onDelete;
 
@@ -56,8 +56,8 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
 
   Future<void> _submitAdd() async {
     if (_audioPath == null) return;
-    await widget.onCreate(_nameCtrl.text, _audioPath!, _transcriptCtrl.text, _consent);
-    if (!widget.isError && mounted) {
+    final created = await widget.onCreate(_nameCtrl.text, _audioPath!, _transcriptCtrl.text, _consent);
+    if (created && mounted) {
       setState(() {
         _nameCtrl.clear();
         _transcriptCtrl.clear();
@@ -139,7 +139,11 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
               children: [
                 const Text('Add Voice Profile', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 10),
-                TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'Unique Profile Name')),
+                TextField(
+                  controller: _nameCtrl,
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(labelText: 'Unique Profile Name'),
+                ),
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: widget.busy ? null : _pickAudio,
@@ -150,6 +154,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                 TextField(
                   controller: _transcriptCtrl,
                   maxLines: 3,
+                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(labelText: 'Exact Reference Transcript (Tamil)'),
                 ),
                 CheckboxListTile(

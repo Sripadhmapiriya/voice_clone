@@ -96,7 +96,13 @@ class _MainShellState extends State<MainShell> {
 
   Future<void> _initApp() async {
     final settings = await _storage.loadSettings();
-    final key = await _storage.getApiKey();
+    String? key;
+    try {
+      key = await _storage.getApiKey();
+    } catch (_) {
+      // Unreadable stored key: start without it so the user can paste a new one.
+      key = null;
+    }
     if (!mounted) return;
     setState(() {
       _settings = settings;
@@ -225,11 +231,13 @@ class _MainShellState extends State<MainShell> {
               _profileMsg = 'Registered "$name".';
               _profileErr = false;
             });
+            return true;
           } catch (e) {
             setState(() {
               _profileMsg = e.toString();
               _profileErr = true;
             });
+            return false;
           } finally {
             setState(() => _profilesBusy = false);
           }
@@ -330,6 +338,10 @@ class _MainShellState extends State<MainShell> {
           try {
             final hist = await _client().listHistory();
             setState(() => _history = hist);
+          } catch (e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('History refresh failed: $e')));
+            }
           } finally {
             setState(() => _historyLoading = false);
           }

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -119,6 +120,11 @@ class ApiClient:
                 f"Colab Cloudflare tunnel is unreachable or expired (HTTP {response.status_code}). "
                 "Re-run Colab Cells 7-9 and update the URL and API key in Settings."
             )
+        if response.status_code == 524:
+            raise RequestTimeoutError(
+                "Cloudflare stopped waiting, but Colab may still be working. "
+                "Refresh in a minute, or use a shorter script."
+            )
         raise ServerError(msg)
 
     def _request(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
@@ -181,14 +187,14 @@ class ApiClient:
         new_clean = (new_name or "").strip()
         if not old_clean or not new_clean:
             raise ValidationError("Both current and new profile names are required.")
-        resp = self._request("PATCH", f"/api/profiles/{old_clean}", json={"new_name": new_clean})
+        resp = self._request("PATCH", f"/api/profiles/{quote(old_clean, safe='')}", json={"new_name": new_clean})
         return self._parse_json(resp)
 
     def delete_profile(self, profile_name: str) -> dict[str, Any]:
         clean = (profile_name or "").strip()
         if not clean:
             raise ValidationError("Profile name is required.")
-        return self._parse_json(self._request("DELETE", f"/api/profiles/{clean}"))
+        return self._parse_json(self._request("DELETE", f"/api/profiles/{quote(clean, safe='')}"))
 
     def generate_speech(self, profile_name: str, text: str, seed: int = 20261024) -> dict[str, Any]:
         name = (profile_name or "").strip()

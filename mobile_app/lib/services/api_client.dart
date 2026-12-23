@@ -78,6 +78,12 @@ class ApiClient {
         statusCode: resp.statusCode,
       );
     }
+    if (resp.statusCode == 524) {
+      throw ApiException(
+        'Cloudflare stopped waiting, but Colab may still be working. Refresh in a minute, or use a shorter script.',
+        statusCode: resp.statusCode,
+      );
+    }
     throw ApiException(detail.isNotEmpty ? detail : 'HTTP ${resp.statusCode}', statusCode: resp.statusCode);
   }
 
@@ -121,8 +127,8 @@ class ApiClient {
           ..fields['ref_text'] = refText.trim()
           ..fields['consent'] = consent ? 'true' : 'false'
           ..files.add(await http.MultipartFile.fromPath('audio_file', audioPath));
-        final streamed = await req.send().timeout(const Duration(seconds: 60));
-        final resp = await http.Response.fromStream(streamed);
+        final streamed = await req.send().timeout(timeout);
+        final resp = await http.Response.fromStream(streamed).timeout(timeout);
         return _handleJson(resp);
       });
 

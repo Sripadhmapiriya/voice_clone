@@ -28,17 +28,17 @@ class AudioService {
 
   Future<File> saveToDownloads(File srcFile, String filename) async {
     final safe = ApiClient.validateWavFilename(filename);
-    Directory? targetDir;
     if (Platform.isAndroid) {
-      final dl = Directory('/storage/emulated/0/Download/TamilVoiceStudio');
       try {
+        final dl = Directory('/storage/emulated/0/Download/TamilVoiceStudio');
         await dl.create(recursive: true);
-        targetDir = dl;
-      } catch (_) {
-        targetDir = await getExternalStorageDirectory();
+        return await srcFile.copy('${dl.path}/$safe');
+      } on FileSystemException {
+        // Android 10 and older block direct writes here: use the app folder below.
       }
     }
-    targetDir ??= await getApplicationDocumentsDirectory();
+    final targetDir = (Platform.isAndroid ? await getExternalStorageDirectory() : null) ??
+        await getApplicationDocumentsDirectory();
     final dest = File('${targetDir.path}/$safe');
     await srcFile.copy(dest.path);
     return dest;
